@@ -1,3 +1,4 @@
+import enum
 from typing import Self
 
 from pydantic import model_validator
@@ -6,7 +7,11 @@ from sigstore_models._core import Base, ProtoBytes
 
 
 class PublicKeyCredential(Base):
+    class Algorithm(str, enum.Enum):
+        ML_DSA_44 = "ML_DSA_44"
+
     public_key: ProtoBytes
+    algorithm: Algorithm
     signature: ProtoBytes
     context: ProtoBytes | None = None
 
