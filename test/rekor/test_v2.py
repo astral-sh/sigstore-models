@@ -49,20 +49,49 @@ class TestRekorV2Identity:
         assert oidc_req.public_key is None
         assert oidc_req.message == b"\x11" * 32
 
-        pk_req = rekor_v2.identity.IdentityRequestV001.from_dict(
-            {
-                "publicKey": {
-                    "publicKey": base64.b64encode(b"pub").decode(),
-                    "signature": base64.b64encode(b"sig").decode(),
-                    "context": base64.b64encode(b"\x22" * 32).decode(),
-                },
-                "message": msg,
-            }
+        pk_req = rekor_v2.identity.IdentityRequestV001.from_json(
+            json.dumps(
+                {
+                    "publicKey": {
+                        "publicKey": base64.b64encode(b"pub").decode(),
+                        "algorithm": "ML_DSA_44",
+                        "signature": base64.b64encode(b"sig").decode(),
+                        "context": base64.b64encode(b"\x22" * 32).decode(),
+                    },
+                    "message": msg,
+                }
+            )
         )
         assert pk_req.public_key is not None
         assert pk_req.public_key.public_key == b"pub"
+        assert (
+            pk_req.public_key.algorithm
+            == rekor_v2.identity.PublicKeyCredential.Algorithm.ML_DSA_44
+        )
         assert pk_req.public_key.signature == b"sig"
         assert pk_req.public_key.context == b"\x22" * 32
+        assert pk_req.to_dict()["publicKey"]["algorithm"] == "ML_DSA_44"
+
+        for bad_pk in (
+            {
+                "publicKey": base64.b64encode(b"pub").decode(),
+                "signature": base64.b64encode(b"sig").decode(),
+            },
+            {
+                "publicKey": base64.b64encode(b"pub").decode(),
+                "algorithm": "ED25519",
+                "signature": base64.b64encode(b"sig").decode(),
+            },
+            {
+                "publicKey": base64.b64encode(b"pub").decode(),
+                "algorithm": "ALGORITHM_UNSPECIFIED",
+                "signature": base64.b64encode(b"sig").decode(),
+            },
+        ):
+            with pytest.raises(ValueError):
+                rekor_v2.identity.IdentityRequestV001.from_json(
+                    json.dumps({"publicKey": bad_pk, "message": msg})
+                )
 
         with pytest.raises(
             ValueError, match="Exactly one of publicKey or oidc must be set"
